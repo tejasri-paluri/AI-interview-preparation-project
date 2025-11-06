@@ -1,0 +1,334 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>AI Interview Prep Assistant</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f8fafc; }
+    header { background:#0ea5e9; color:#fff; padding:18px; text-align:center; }
+    .wrap { max-width: 1000px; margin: 20px auto; }
+    .card { background:#fff; border-radius:12px; padding:18px; box-shadow:0 8px 24px rgba(0,0,0,.06); margin-bottom:14px; }
+    textarea { width:100%; min-height:120px; padding:10px; border-radius:10px; border:1px solid #e5e7eb; font-size:14px; }
+    select, button, input { padding:10px; border-radius:10px; border:1px solid #cbd5e1; font-size:14px; }
+    button { background:#0ea5e9; color:#fff; border:none; cursor:pointer; margin-right:8px; }
+    .controls { margin-top:8px; }
+    .timer { font-weight:700; font-size:18px; color:#0b7285; }
+    .highlight { background: #fffbcc; border-radius:3px; padding:2px 4px; }
+    .small { font-size:13px; color:#6b7280; }
+    .muted { color:#94a3b8; }
+    .big { font-size:16px; font-weight:600; }
+    .flex { display:flex; gap:10px; align-items:center; }
+  </style>
+</head>
+<body>
+<header><h1>AI-Based Voice Interview Simulator</h1></header>
+<div class="wrap">
+
+  <div class="card">
+    <h3>Session Settings</h3>
+    <form id="startForm">
+      <label class="small">Upload Resume (PDF/DOCX) — optional</label><br>
+      <input type="file" id="resumeFile" accept=".pdf,.docx,.doc"><br><br>
+
+      <label class="small">Role</label>
+      <select id="roleSelect">
+        <option>Software Engineer</option>
+        <option>Data Scientist</option>
+        <option>ML Engineer</option>
+      </select>
+
+      <label class="small" style="margin-left:12px">Difficulty</label>
+      <select id="difficulty">
+        <option value="beg">Beginner</option>
+        <option value="mid" selected>Intermediate</option>
+        <option value="adv">Advanced</option>
+        <option value="any">Any</option>
+      </select>
+
+      <label class="small" style="margin-left:12px">Per-question time (sec)</label>
+      <input type="number" id="perQTime" value="90" style="width:90px">
+
+      <label class="small" style="margin-left:12px">Session time (sec)</label>
+      <input type="number" id="sessionTime" value="1800" style="width:90px">
+
+      <div style="margin-top:12px">
+        <button type="button" id="startSessionBtn">Start 30-min Interview</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="sessionArea" style="display:none;">
+    <div class="card">
+      <div class="flex" style="justify-content:space-between">
+        <div>
+          <div class="big">Current Question <span id="qIndex">-</span></div>
+          <div id="qText" style="margin-top:8px; font-size:15px"></div>
+          <div class="small muted" style="margin-top:6px">Skill: <span id="qSkill"></span></div>
+        </div>
+        <div style="text-align:right">
+          <div>Session time left <span class="timer" id="sessionTimer">30:00</span></div>
+          <div style="margin-top:6px">Question time left <span class="timer" id="questionTimer">01:30</span></div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <textarea id="answerText" placeholder="Your speech will appear here (or type)..."></textarea>
+      </div>
+
+      <div class="controls" style="margin-top:8px">
+        <button type="button" id="startRec">🎤 Start</button>
+        <button type="button" id="stopRec">⏹ Stop</button>
+        <button type="button" id="submitAns">Submit Answer</button>
+        <button type="button" id="skipQ">Skip</button>
+      </div>
+
+      <div style="margin-top:8px">
+        <span class="small">Detected keywords: </span><span id="detectedKeywords"></span>
+      </div>
+
+      <div id="feedbackArea" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card" id="finalReportCard" style="display:none;">
+      <h3>Final Report</h3>
+      <div id="reportSummary"></div>
+      <pre id="reportJson" style="white-space:pre-wrap;background:#f1f5f9;padding:10px;border-radius:8px"></pre>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+let sessionId = null;
+let questionsCount = 0;
+let rec; // speech recognition object
+let active = false;
+let currentQ = null;
+let sessionTimerInterval = null;
+let questionTimerInterval = null;
+let sessionTimeLeft = 0;
+let questionTimeLeft = 0;
+let perQTime = 90;
+let sessionTime = 1800;
+
+function secToMMSS(s) {
+  const m = Math.floor(s/60).toString().padStart(2,"0");
+  const sec = (s%60).toString().padStart(2,"0");
+  return m + ":" + sec;
+}
+
+// Start session
+document.getElementById('startSessionBtn').onclick = async function(){
+  const fileInput = document.getElementById('resumeFile');
+  const difficulty = document.getElementById('difficulty').value;
+  perQTime = parseInt(document.getElementById('perQTime').value || "90");
+  sessionTime = parseInt(document.getElementById('sessionTime').value || "1800");
+  const role = document.getElementById('roleSelect').value;
+
+  const fd = new FormData();
+  fd.append("difficulty", difficulty);
+  fd.append("per_q_time", perQTime);
+  fd.append("session_time", sessionTime);
+  fd.append("role", role);
+  if (fileInput.files.length) {
+    fd.append("resume", fileInput.files[0]);
+  }
+
+  const resp = await fetch("/start_session", {method:"POST", body:fd});
+  const j = await resp.json();
+  sessionId = j.session_id;
+  questionsCount = j.questions_count;
+  // show UI
+  sessionTimeLeft = sessionTime;
+  document.getElementById('sessionArea').style.display='block';
+  document.getElementById('startForm').style.display='none';
+  startSessionTimer();
+  loadNextQuestion();
+}
+
+// load next question from backend
+async function loadNextQuestion(){
+  if (!sessionId) return;
+  const r = await fetch(`/next_question/${sessionId}`);
+  const j = await r.json();
+  if (j.done) {
+    endSession();
+    return;
+  }
+  document.getElementById('qIndex').textContent = j.question_index + 1 + " / " + questionsCount;
+  document.getElementById('qText').textContent = j.question;
+  document.getElementById('qSkill').textContent = j.skill || '';
+  currentQ = j;
+  // reset answer area
+  document.getElementById('answerText').value = "";
+  document.getElementById('detectedKeywords').innerHTML = "";
+  document.getElementById('feedbackArea').innerHTML = "";
+  // question timer
+  questionTimeLeft = perQTime;
+  document.getElementById('questionTimer').textContent = secToMMSS(questionTimeLeft);
+  if (questionTimerInterval) clearInterval(questionTimerInterval);
+  questionTimerInterval = setInterval(()=>{
+    questionTimeLeft -= 1;
+    document.getElementById('questionTimer').textContent = secToMMSS(questionTimeLeft);
+    if (questionTimeLeft <= 0) {
+      clearInterval(questionTimerInterval);
+      // auto-stop recognition and auto-submit current text
+      stopRecognition();
+      submitAnswer();
+    }
+  }, 1000);
+}
+
+// session timer
+function startSessionTimer(){
+  document.getElementById('sessionTimer').textContent = secToMMSS(sessionTimeLeft);
+  if (sessionTimerInterval) clearInterval(sessionTimerInterval);
+  sessionTimerInterval = setInterval(()=>{
+    sessionTimeLeft -= 1;
+    document.getElementById('sessionTimer').textContent = secToMMSS(sessionTimeLeft);
+    if (sessionTimeLeft <= 0) {
+      clearInterval(sessionTimerInterval);
+      // auto end session
+      endSession();
+    }
+  }, 1000);
+}
+
+function endSession(){
+  // disable controls
+  document.getElementById('startRec').disabled=true;
+  document.getElementById('stopRec').disabled=true;
+  document.getElementById('submitAns').disabled=true;
+  document.getElementById('skipQ').disabled=true;
+  // fetch final report
+  fetch(`/final_report/${sessionId}`).then(r=>r.json()).then(j=>{
+    document.getElementById('finalReportCard').style.display='block';
+    document.getElementById('reportSummary').innerHTML = `
+      <p><strong>Skills detected:</strong> ${j.skills.join(", ")}</p>
+      <p><strong>Answered:</strong> ${j.answered} / ${j.total_questions}</p>
+      <p><strong>Average score:</strong> ${j.average_score}</p>
+    `;
+    document.getElementById('reportJson').textContent = JSON.stringify(j, null, 2);
+  });
+}
+
+// Voice recognition (Web Speech API)
+if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  rec = new SR();
+  rec.continuous = true;
+  rec.interimResults = true; // for live transcription
+  rec.lang = 'en-US';
+  rec.onresult = (evt) => {
+    // build transcript from results
+    let transcript = "";
+    for (let i = evt.resultIndex; i < evt.results.length; ++i) {
+      transcript += evt.results[i][0].transcript;
+    }
+    // show live (interim)
+    const ta = document.getElementById('answerText');
+    ta.value = transcript;
+    highlightKeywordsInText();
+  };
+  rec.onerror = (e) => console.warn("Speech error", e);
+} else {
+  alert("Your browser doesn't support the Web Speech API. Use Chrome desktop for best results.");
+}
+
+document.getElementById('startRec').onclick = function(){
+  if (!rec) return;
+  rec.start();
+  active = true;
+  document.getElementById('startRec').disabled = true;
+  document.getElementById('stopRec').disabled = false;
+}
+document.getElementById('stopRec').onclick = function(){
+  stopRecognition();
+}
+function stopRecognition(){
+  if (!rec) return;
+  try { rec.stop(); } catch(e) {}
+  active = false;
+  document.getElementById('startRec').disabled = false;
+  document.getElementById('stopRec').disabled = true;
+}
+
+// submit answer
+document.getElementById('submitAns').onclick = submitAnswer;
+document.getElementById('skipQ').onclick = function(){
+  // just submit empty
+  submitAnswer(true);
+}
+
+async function submitAnswer(skip=false) {
+  // stop timers & recognition
+  if (questionTimerInterval) { clearInterval(questionTimerInterval); }
+  stopRecognition();
+  const text = skip ? "" : document.getElementById('answerText').value;
+  const resp = await fetch(`/submit_answer/${sessionId}`, {
+    method:"POST",
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({answer: text})
+  });
+  const j = await resp.json();
+  // show feedback
+  const area = document.getElementById('feedbackArea');
+  area.innerHTML = renderFeedback(j.eval);
+  // detected keywords highlight
+  highlightKeywordsInText();
+  if (j.followup) {
+    // show follow-up and let user record again for follow-up
+    area.innerHTML += `<div style="margin-top:8px"><strong>Follow-up:</strong> ${j.followup}</div>
+                      <div style="margin-top:6px"><button id="answerFollowUp">Answer Follow-up</button></div>`;
+    document.getElementById('answerFollowUp').onclick = function(){
+      document.getElementById('answerText').value = "";
+      // show followup as question text
+      document.getElementById('qText').textContent = "Follow-up: " + j.followup;
+      // allow user to answer, then call submitAnswer() again (it will submit current q index which has advanced)
+    };
+    // do not auto-advance; wait user to record answer and submit — but backend already advanced index.
+  } else {
+    // load next question after a short delay so user can see feedback
+    setTimeout(()=>{
+      loadNextQuestion();
+    }, 1200);
+  }
+}
+
+function renderFeedback(evalObj) {
+  if (!evalObj) return "";
+  const kws = evalObj.keyword_matches.join(", ") || "—";
+  return `
+    <div style="margin-top:10px;padding:10px;border-radius:8px;background:#f8fafc">
+      <div><strong>Overall score:</strong> ${evalObj.overall_score}</div>
+      <div><strong>Keyword score:</strong> ${evalObj.keyword_score} (${kws})</div>
+      <div><strong>Filler words:</strong> ${evalObj.filler_count}</div>
+      <div><strong>Word count:</strong> ${evalObj.word_count}</div>
+      <div style="margin-top:8px"><strong>Suggestions:</strong>
+        <ul>${(evalObj.suggestions||[]).map(s => `<li>${s}</li>`).join("")}</ul>
+      </div>
+    </div>
+  `;
+}
+
+// highlight detected keywords inside the textarea (visual only)
+function highlightKeywordsInText(){
+  // we will show a small inline list of matched keywords from current question's keywords
+  const kws = currentQ && currentQ.keywords ? currentQ.keywords : [];
+  const text = document.getElementById('answerText').value.toLowerCase();
+  let found = [];
+  kws.forEach(k=>{
+    const rx = new RegExp("\\b" + k.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + "\\b", "g");
+    if (rx.test(text)) found.push(k);
+  });
+  const el = document.getElementById('detectedKeywords');
+  el.innerHTML = found.length ? found.map(x=>`<span class="highlight">${x}</span>`).join(" ") : "—";
+}
+
+// helper: disable stop initially
+document.getElementById('stopRec').disabled=true;
+
+</script>
+</body>
+</html>

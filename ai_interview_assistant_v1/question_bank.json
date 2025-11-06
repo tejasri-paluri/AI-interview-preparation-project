@@ -1,0 +1,171 @@
+{
+  "Software Engineer": [
+    {
+      "q": "Explain the differences between processes and threads.",
+      "keywords": [
+        "process",
+        "thread",
+        "memory",
+        "context switch",
+        "isolation",
+        "concurrency"
+      ]
+    },
+    {
+      "q": "What is REST and how is it different from SOAP?",
+      "keywords": [
+        "REST",
+        "resource",
+        "HTTP",
+        "stateless",
+        "SOAP",
+        "xml",
+        "json"
+      ]
+    },
+    {
+      "q": "How does a hash table work?",
+      "keywords": [
+        "hash",
+        "bucket",
+        "collision",
+        "resize",
+        "O(1)",
+        "load factor"
+      ]
+    },
+    {
+      "q": "Describe ACID properties in databases.",
+      "keywords": [
+        "atomicity",
+        "consistency",
+        "isolation",
+        "durability",
+        "transaction"
+      ]
+    },
+    {
+      "q": "What are SOLID principles? Give one example.",
+      "keywords": [
+        "single responsibility",
+        "open closed",
+        "liskov",
+        "interface segregation",
+        "dependency inversion",
+        "example"
+      ]
+    }
+  ],
+  "Data Scientist": [
+    {
+      "q": "Bias-variance tradeoff: explain with examples.",
+      "keywords": [
+        "bias",
+        "variance",
+        "underfitting",
+        "overfitting",
+        "complexity",
+        "regularization"
+      ]
+    },
+    {
+      "q": "Walk through the steps of building a predictive model.",
+      "keywords": [
+        "EDA",
+        "feature engineering",
+        "train test split",
+        "cross validation",
+        "metrics",
+        "deployment"
+      ]
+    },
+    {
+      "q": "What are common evaluation metrics for classification?",
+      "keywords": [
+        "accuracy",
+        "precision",
+        "recall",
+        "f1",
+        "roc",
+        "auc"
+      ]
+    },
+    {
+      "q": "Explain regularization and the difference between L1 and L2.",
+      "keywords": [
+        "regularization",
+        "l1",
+        "lasso",
+        "l2",
+        "ridge",
+        "sparsity"
+      ]
+    },
+    {
+      "q": "How do you handle class imbalance?",
+      "keywords": [
+        "resampling",
+        "smote",
+        "class weights",
+        "threshold",
+        "precision recall"
+      ]
+    }
+  ],
+  "ML Engineer": [
+    {
+      "q": "What is a confusion matrix and how do you interpret it?",
+      "keywords": [
+        "true positive",
+        "false positive",
+        "true negative",
+        "false negative",
+        "precision",
+        "recall"
+      ]
+    },
+    {
+      "q": "Describe the components of an ML pipeline in production.",
+      "keywords": [
+        "data ingestion",
+        "feature store",
+        "training",
+        "evaluation",
+        "deployment",
+        "monitoring"
+      ]
+    },
+    {
+      "q": "What are common causes of data drift and how to detect it?",
+      "keywords": [
+        "data drift",
+        "covariate shift",
+        "population stability",
+        "monitoring",
+        "alerts"
+      ]
+    },
+    {
+      "q": "Explain gradient descent and learning rate scheduling.",
+      "keywords": [
+        "gradient",
+        "loss",
+        "learning rate",
+        "schedule",
+        "convergence",
+        "overfitting"
+      ]
+    },
+    {
+      "q": "How do you design A/B tests for ML changes?",
+      "keywords": [
+        "hypothesis",
+        "randomization",
+        "sample size",
+        "metric",
+        "significance",
+        "confidence"
+      ]
+    }
+  ]
+}

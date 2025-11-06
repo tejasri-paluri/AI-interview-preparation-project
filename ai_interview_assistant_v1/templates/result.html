@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Evaluation Result</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#ecfeff; }
+    header { background:#10b981; color:#fff; padding:20px; text-align:center; }
+    .wrap { max-width: 900px; margin: 20px auto; }
+    .card { background:#fff; border-radius:12px; padding:20px; box-shadow:0 8px 24px rgba(0,0,0,.06); margin-bottom:18px; }
+    table { width:100%; border-collapse: collapse; }
+    th, td { padding:10px; border-bottom:1px solid #e5e7eb; text-align:left; }
+    .muted { color:#64748b; }
+  </style>
+</head>
+<body>
+<header><h1>Mock Interview Feedback — {{ role }}</h1></header>
+<div class="wrap">
+  <div class="card">
+    <h3>Overall Score: {{ avg }}/10</h3>
+    <p class="muted">Aim for ≥8 by covering definitions, trade-offs and short examples.</p>
+  </div>
+  <div class="card">
+    <h3>Per-Question Feedback</h3>
+    <table>
+      <tr><th>Question</th><th>Score (0–10)</th><th>Feedback</th></tr>
+      {% for q, s, fb in feedbacks %}
+      <tr><td>{{ q }}</td><td>{{ s }}</td><td>{{ fb }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  <div class="card">
+    <h3>Suggested Topics & Resources</h3>
+    <ul>
+      {% for s in suggestions %}
+        <li>{{ s }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  <p><a href="/">← Try another round</a></p>
+</div>
+</body>
+</html>
